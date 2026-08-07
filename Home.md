@@ -1,1 +1,13 @@
-Welcome to the idp wiki!
+# idp wiki
+
+[nookbox/idp](https://github.com/nookbox/idp) 를 만들면서 남기는 개발 기록.
+
+레퍼런스 문서가 아니라 **그때그때의 생각과 결정을 적어두는 곳**이라, 현재 레포 코드와 내용이 다를 수 있다.
+
+## 📒 [기록](기록)
+
+최근 글
+
+- [FSD로 패턴 변경](FSD로-패턴-변경) <sup>26.08.08</sup>
+
+전체 목록은 [기록](기록) 페이지에서.
