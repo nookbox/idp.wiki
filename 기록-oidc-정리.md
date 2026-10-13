@@ -27,35 +27,7 @@ client_secret: client_id와 함께 발급되는 RP의 비밀번호. URL에 안 �
 
 ## 로그인 흐름 정리
 
-```mermaid
-sequenceDiagram
-    actor U as 사용자
-    participant B as 브라우저
-    participant RP as RP 서버 (shop.com)
-    participant IdP as IdP (idp.com)
-
-    U->>B: 로그인 버튼 클릭
-    B->>RP: ① GET shop.com/login
-    Note over RP: ② state 랜덤 생성 (a1b2)<br/>쿠키에 state 저장<br/>.env에서 client_id 꺼내 URL 조립
-    RP-->>B: ③ 302 Location: idp.com/authorize?client_id=shop&state=a1b2...<br/>Set-Cookie: state=a1b2
-    B->>IdP: ④ GET idp.com/authorize?client_id=shop&state=a1b2...<br/>(302를 받았으니 자동 이동)
-    U->>IdP: ⑤ 아이디·비밀번호 입력 (처음이면 동의 화면)
-    Note over IdP: ⑤ 사용자 확인<br/>code 랜덤 생성 (x7Kp)<br/>DB 저장: 누구 것, 어느 RP 것, 1분 뒤 만료
-    IdP-->>B: ⑥ 302 Location: shop.com/callback?code=x7Kp&state=a1b2
-    B->>RP: ⑦ GET shop.com/callback?code=x7Kp&state=a1b2<br/>Cookie: state=a1b2
-    Note over RP: ⑦ URL의 state와 쿠키의 state 비교<br/>다르면 거부
-
-    rect rgba(18, 124, 140, 0.12)
-    Note over RP,IdP: 여기부터 브라우저 안 거침 (서버끼리 직접)
-    RP->>IdP: ⑧ POST idp.com/token<br/>code=x7Kp + client_id + client_secret
-    Note over IdP: ⑨ code 찾기, 만료 확인<br/>shop에게 준 code 맞나, secret 맞나<br/>code 사용 처리
-    IdP-->>RP: ⑨ { id_token, access_token }
-    end
-
-    Note over RP: ⑩ id_token 검증 (jwks 공개키로 서명, iss·aud·exp)<br/>sub로 RP DB에서 사용자 찾기 (없으면 생성)<br/>RP 자체 세션 생성
-    RP-->>B: ⑪ Set-Cookie: 세션 + 302 → shop.com/
-    B-->>U: 로그인 끝!
-```
+![OIDC 로그인 흐름](images/oidc-login-flow.png)
 
 1. 사용자가 RP 페이지에서 로그인 버튼 클릭
    → 브라우저가 RP 서버로 GET shop.com/login
