@@ -29,48 +29,58 @@ client_secret: client_id와 함께 발급되는 RP의 비밀번호. URL에 안 �
 
 ![OIDC 로그인 흐름](images/oidc-login-flow.png)
 
-1. 사용자가 RP 페이지에서 로그인 버튼 클릭
+1. 사용자가 RP 페이지에서 로그인 버튼 클릭 <br/>
    → 브라우저가 RP 서버로 GET shop.com/login
 
-2. RP 서버 안에서:
-      state= 랜덤 생성('a1b2')
-      쿠키에 state 저장 (나중에 비교하려고 기억해둠)
+2. RP 서버 안에서: <br/>
+      state= 랜덤 생성('a1b2') <br/>
+      쿠키에 state 저장 (나중에 비교하려고 기억해둠) <br/>
       URL 조립: client_id는 .env에서 꺼냄
 
-3. RP 서버 -> 브라우저:
-      302 Location: idp.com/authorize?client_id=shop&redirect_uri=shop.com/
-                    callback&state=a1b2&response_type=code&scope=openid
+3. RP 서버 -> 브라우저: <br/>
+      302 Location: idp.com/authorize?client_id=shop&redirect_uri=shop.com/ <br/>
+                    callback&state=a1b2&response_type=code&scope=openid 
 
-4. 브라우저 -> idp:
+4. 브라우저 -> idp: <br/>
       302를 받았으니 그 주소로 자동 이동
 
-5. IdP 안에서:
-      사용자가 아이디·비밀번호 입력 → IdP가 확인
-      (처음 쓰는 RP면 "shop이 이메일을 보려고 합니다. 허용?" 동의 화면)
+5. IdP 안에서: <br/>
+      사용자가 아이디·비밀번호 입력 → IdP가 확인 <br/>
+      (처음 쓰는 RP면 "shop이 이메일을 보려고 합니다. 허용?" 동의 화면) <br/>
       code 랜덤 생성('x7Kp') → IdP DB에 저장 (누구 것, 어느 RP 것, 1분 뒤 만료)
 
-6. IdP -> 브라우저:
+6. IdP -> 브라우저: <br/>
       302 Location: shop.com/callback?code=x7Kp&state=a1b2
 
-7. 브라우저 -> RP 서버:
-      GET shop.com/callback?code=x7Kp&state=a1b2   (Cookie: state=a1b2)
+7. 브라우저 -> RP 서버: <br/>
+      GET shop.com/callback?code=x7Kp&state=a1b2   (Cookie: state=a1b2) <br/>
       RP: URL의 state와 쿠키의 state 비교 → 다르면 거부
 
-8. RP 서버 -> IdP:   ← 여기부터 브라우저 안 거침 (서버끼리 직접)
-      POST idp.com/token
+8. RP 서버 -> IdP:   ← 여기부터 브라우저 안 거침 (서버끼리 직접) <br/>
+      POST idp.com/token <br/>
       code=x7Kp + client_id + client_secret
 
-9. IdP -> RP 서버:
-      IdP: code 찾기, 만료 안 됐나, shop에게 준 code가 맞나, secret 맞나 → code 사용 처리
+9. IdP -> RP 서버: <br/>
+      IdP: code 찾기, 만료 안 됐나, shop에게 준 code가 맞나, secret 맞나 → code 사용 처리 <br/>
       응답 { id_token, access_token }
 
-10. RP 서버 안에서:
-      id_token 검증 (/jwks 공개키로 서명 확인, iss·aud·exp 확인)
-      sub로 RP DB에서 사용자 찾기 (없으면 새로 만들기)
+10. RP 서버 안에서: <br/>
+      id_token 검증 (/jwks 공개키로 서명 확인, iss·aud·exp 확인) <br/>
+      sub로 RP DB에서 사용자 찾기 (없으면 새로 만들기) <br/>
       RP 자체 세션 생성
 
-11. RP 서버 -> 브라우저:
-      Set-Cookie: 세션  +  302 → shop.com/ (메인 화면)
+11. RP 서버 -> 브라우저: <br/>
+      Set-Cookie: 세션  +  302 → shop.com/ (메인 화면) <br/>
       → 로그인 끝!
+
+## QnA
+
+### Q1. client_id 값은 처음에 idp에서 등록하는건데 공개되어도 상관없다고? 그럼 남이 내 client_id를 가져다 쓰면?
+
+- 공개되어도 상관 없고, 막아주는 장치가있다.
+- redirect_uri 화이트리스트: IdP는 등록된 redirect_uri로만 code를 보낸다. 공격자가 client_id를 베껴도 code는
+     공격자 서버가 아니라 진짜 shop으로 간다.
+- client_secret: code를 토큰으로 바꾸는 /token 요청은 서버끼리 하고, 여기서 client_secret이 필요한데, code를 훔쳐도 secret이 없으면 토큰을 못 받음
+- PKCE: code를 받은 그 클라이언트만 교환할 수 있게 한 번 더 묶어 줌
 
 ← [기록으로 돌아가기](기록)
