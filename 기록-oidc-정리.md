@@ -27,6 +27,21 @@ client_secret: client_id와 함께 발급되는 RP의 비밀번호. URL에 안 �
 
 ## 로그인 흐름 정리
 
+```mermaid
+sequenceDiagram
+    actor U as 사용자
+    participant B as 브라우저
+    participant RP as RP 서버 (shop.com)
+    participant IdP as IdP (idp.com)
+
+    U->>B: 로그인 버튼 클릭
+    B->>RP: ① GET shop.com/login
+    Note over RP: ② state 랜덤 생성 (a1b2)<br/>쿠키에 state 저장<br/>.env에서 client_id 꺼내 URL 조립
+    RP-->>B: ③ 302 Location: idp.com/authorize?client_id=shop&state=a1b2...<br/>Set-Cookie: state=a1b2
+    B->>IdP: ④ GET idp.com/authorize?client_id=shop&state=a1b2...<br/>(302를 받았으니 자동 이동)
+    Note over B,IdP: 이후: IdP 로그인 → code 발급 → callback (다음에 정리)
+```
+
 1. 사용자가 RP 페이지에서 로그인 버튼 클릭
    → 브라우저가 RP 서버로 GET shop.com/login
 
