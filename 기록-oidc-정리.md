@@ -39,7 +39,22 @@ sequenceDiagram
     Note over RP: ② state 랜덤 생성 (a1b2)<br/>쿠키에 state 저장<br/>.env에서 client_id 꺼내 URL 조립
     RP-->>B: ③ 302 Location: idp.com/authorize?client_id=shop&state=a1b2...<br/>Set-Cookie: state=a1b2
     B->>IdP: ④ GET idp.com/authorize?client_id=shop&state=a1b2...<br/>(302를 받았으니 자동 이동)
-    Note over B,IdP: 이후: IdP 로그인 → code 발급 → callback (다음에 정리)
+    U->>IdP: ⑤ 아이디·비밀번호 입력 (처음이면 동의 화면)
+    Note over IdP: ⑤ 사용자 확인<br/>code 랜덤 생성 (x7Kp)<br/>DB 저장: 누구 것, 어느 RP 것, 1분 뒤 만료
+    IdP-->>B: ⑥ 302 Location: shop.com/callback?code=x7Kp&state=a1b2
+    B->>RP: ⑦ GET shop.com/callback?code=x7Kp&state=a1b2<br/>Cookie: state=a1b2
+    Note over RP: ⑦ URL의 state와 쿠키의 state 비교<br/>다르면 거부
+
+    rect rgba(18, 124, 140, 0.12)
+    Note over RP,IdP: 여기부터 브라우저 안 거침 (서버끼리 직접)
+    RP->>IdP: ⑧ POST idp.com/token<br/>code=x7Kp + client_id + client_secret
+    Note over IdP: ⑨ code 찾기, 만료 확인<br/>shop에게 준 code 맞나, secret 맞나<br/>code 사용 처리
+    IdP-->>RP: ⑨ { id_token, access_token }
+    end
+
+    Note over RP: ⑩ id_token 검증 (jwks 공개키로 서명, iss·aud·exp)<br/>sub로 RP DB에서 사용자 찾기 (없으면 생성)<br/>RP 자체 세션 생성
+    RP-->>B: ⑪ Set-Cookie: 세션 + 302 → shop.com/
+    B-->>U: 로그인 끝!
 ```
 
 1. 사용자가 RP 페이지에서 로그인 버튼 클릭
@@ -56,5 +71,34 @@ sequenceDiagram
 
 4. 브라우저 -> idp:
       302를 받았으니 그 주소로 자동 이동
+
+5. IdP 안에서:
+      사용자가 아이디·비밀번호 입력 → IdP가 확인
+      (처음 쓰는 RP면 "shop이 이메일을 보려고 합니다. 허용?" 동의 화면)
+      code 랜덤 생성('x7Kp') → IdP DB에 저장 (누구 것, 어느 RP 것, 1분 뒤 만료)
+
+6. IdP -> 브라우저:
+      302 Location: shop.com/callback?code=x7Kp&state=a1b2
+
+7. 브라우저 -> RP 서버:
+      GET shop.com/callback?code=x7Kp&state=a1b2   (Cookie: state=a1b2)
+      RP: URL의 state와 쿠키의 state 비교 → 다르면 거부
+
+8. RP 서버 -> IdP:   ← 여기부터 브라우저 안 거침 (서버끼리 직접)
+      POST idp.com/token
+      code=x7Kp + client_id + client_secret
+
+9. IdP -> RP 서버:
+      IdP: code 찾기, 만료 안 됐나, shop에게 준 code가 맞나, secret 맞나 → code 사용 처리
+      응답 { id_token, access_token }
+
+10. RP 서버 안에서:
+      id_token 검증 (/jwks 공개키로 서명 확인, iss·aud·exp 확인)
+      sub로 RP DB에서 사용자 찾기 (없으면 새로 만들기)
+      RP 자체 세션 생성
+
+11. RP 서버 -> 브라우저:
+      Set-Cookie: 세션  +  302 → shop.com/ (메인 화면)
+      → 로그인 끝!
 
 ← [기록으로 돌아가기](기록)
