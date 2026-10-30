@@ -14,6 +14,12 @@ state: CSRF 방지. RP가 랜덤으로 만들어 쿠키에 저장하고 authoriz
        callback이 RP 서버에 도착했을 때 쿠키에 저장한 값과 비교해서 다르면 RP가 거부한다.
        *쿠기가 RP 것이기 때문에 RP가 거부한다.
 
+nonce: "number used once" = 한 번만 쓰는 랜덤값. id_token 재사용(끼워 넣기) 방지.
+       RP가 로그인할 때마다 새로 만들어 쿠키에 저장하고 authorize URL에 실어 보낸다.
+       IdP는 code와 같이 DB에 저장해 뒀다가, id_token 안에 그대로 넣어 준다.
+       RP가 id_token을 받으면 안의 nonce와 쿠키의 nonce를 비교해서 다르면 거부한다.
+       *state는 callback URL(7번)을, nonce는 id_token(10번)을 지킨다.
+
 client_id: RP를 처음 idp에 등록할 때 딱 한번 생성후 idp db에 저장, RP는 이 값을 .env에 등록해서 씀
 
 client_secret: client_id와 함께 발급되는 RP의 비밀번호. URL에 안 넣고 /token 요청 때만 씀.
@@ -34,12 +40,15 @@ client_secret: client_id와 함께 발급되는 RP의 비밀번호. URL에 안 �
 
 2. RP 서버 안에서: <br/>
       state= 랜덤 생성('a1b2') <br/>
-      쿠키에 state 저장 (나중에 비교하려고 기억해둠) <br/>
+      nonce= 랜덤 생성('n9Qz') <br/>
+      code_verifier= 랜덤 생성('v3Rm') → code_challenge = sha256('v3Rm') <br/>
+      쿠키에 state·nonce·code_verifier 저장 (나중에 비교하려고 기억해둠) <br/>
       URL 조립: client_id는 .env에서 꺼냄
 
 3. RP 서버 -> 브라우저: <br/>
       302 Location: idp.com/authorize?client_id=shop&redirect_uri=shop.com/ <br/>
-                    callback&state=a1b2&response_type=code&scope=openid 
+                    callback&state=a1b2&response_type=code&scope=openid <br/>
+                    &nonce=n9Qz&code_challenge=sha256(v3Rm)&code_challenge_method=S256
 
 4. 브라우저 -> idp: <br/>
       302를 받았으니 그 주소로 자동 이동
@@ -47,7 +56,8 @@ client_secret: client_id와 함께 발급되는 RP의 비밀번호. URL에 안 �
 5. IdP 안에서: <br/>
       사용자가 아이디·비밀번호 입력 → IdP가 확인 <br/>
       (처음 쓰는 RP면 "shop이 이메일을 보려고 합니다. 허용?" 동의 화면) <br/>
-      code 랜덤 생성('x7Kp') → IdP DB에 저장 (누구 것, 어느 RP 것, 1분 뒤 만료)
+      code 랜덤 생성('x7Kp') → IdP DB에 원문 말고 code_hash로 저장 <br/>
+      (누구 것, 어느 RP 것, redirect_uri, nonce, code_challenge, 1분 뒤 만료) = oidc_authorization_code 테이블
 
 6. IdP -> 브라우저: <br/>
       302 Location: shop.com/callback?code=x7Kp&state=a1b2
@@ -58,14 +68,17 @@ client_secret: client_id와 함께 발급되는 RP의 비밀번호. URL에 안 �
 
 8. RP 서버 -> IdP:   ← 여기부터 브라우저 안 거침 (서버끼리 직접) <br/>
       POST idp.com/token <br/>
-      code=x7Kp + client_id + client_secret
+      code=x7Kp + client_id + client_secret + code_verifier(v3Rm) + redirect_uri
 
 9. IdP -> RP 서버: <br/>
-      IdP: code 찾기, 만료 안 됐나, shop에게 준 code가 맞나, secret 맞나 → code 사용 처리 <br/>
+      IdP: code_hash로 찾기, 만료 안 됐나, 이미 썼나, shop에게 준 code가 맞나, secret 맞나 <br/>
+           redirect_uri 같나, sha256(v3Rm) = code_challenge 인가 → code 사용 처리 <br/>
+           id_token 안에 sub·nonce(n9Qz) 넣고 서명 <br/>
       응답 { id_token, access_token }
 
 10. RP 서버 안에서: <br/>
       id_token 검증 (/jwks 공개키로 서명 확인, iss·aud·exp 확인) <br/>
+      id_token 안 nonce와 쿠키의 nonce 비교 → 다르면 거부 <br/>
       sub로 RP DB에서 사용자 찾기 (없으면 새로 만들기) <br/>
       RP 자체 세션 생성
 
