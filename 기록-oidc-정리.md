@@ -43,7 +43,7 @@ client_secret: client_id와 함께 발급되는 RP의 비밀번호. URL에 안 �
 - [헷갈렸던 개념 연결](https://oidc-flow-lab-jungsik.lcnine-2787.chatgpt.site/#concepts)
 - [검증 실험실: 값이 틀리면 어디서 막힐까?](https://oidc-flow-lab-jungsik.lcnine-2787.chatgpt.site/#lab)
 
-> 2026.10.31 `feature/oidc` 기준으로 정리했습니다. 현재 code 만료는 **5분(300초)**이며, PKCE S256의 정확한 계산은 `BASE64URL(SHA256(code_verifier))`입니다. 사이트에서 현재 구현과 예정 흐름을 구분합니다. 아래 1~11번은 기존 학습 기록입니다.
+> 2026.10.31 `feature/oidc` 기준으로 정리했습니다. 현재 code 만료는 5분(300초)이며, PKCE S256의 정확한 계산은 `BASE64URL(SHA256(code_verifier))`입니다. 사이트에서 현재 구현과 예정 흐름을 구분합니다. 아래 1~11번은 기존 학습 기록입니다.
 
 1. 사용자가 RP 페이지에서 로그인 버튼 클릭 <br/>
    → 브라우저가 RP 서버로 GET shop.com/login
