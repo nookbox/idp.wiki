@@ -33,68 +33,15 @@ client_secret: client_id와 함께 발급되는 RP의 비밀번호. URL에 안 �
 
 ## 로그인 흐름 정리
 
-**[🧭 OIDC Flow Lab — 클릭하며 로그인 흐름 따라가기](https://oidc-flow-lab-jungsik.lcnine-2787.chatgpt.site/)**
+[OIDC 로그인 흐름 — 인터랙티브 다이어그램](https://oidc-flow-lab-jungsik.lcnine-2787.chatgpt.site/)
 
-브라우저 · RP · IdP 사이의 화살표를 클릭하면 각 단계의 요청·응답과 저장 데이터를 확인할 수 있습니다.
+브라우저 · RP · IdP 사이의 화살표를 클릭하면 각 단계의 요청·응답과 저장 데이터를 확인 가능하다.
 
 - [전체 흐름 1~11번](https://oidc-flow-lab-jungsik.lcnine-2787.chatgpt.site/#flow/1/all)
-- [nonce가 이동하고 저장되는 과정](https://oidc-flow-lab-jungsik.lcnine-2787.chatgpt.site/#flow/5/nonce)
-- [PKCE: challenge와 verifier 따라가기](https://oidc-flow-lab-jungsik.lcnine-2787.chatgpt.site/#flow/8/pkce)
-- [헷갈렸던 개념 연결](https://oidc-flow-lab-jungsik.lcnine-2787.chatgpt.site/#concepts)
-- [검증 실험실: 값이 틀리면 어디서 막힐까?](https://oidc-flow-lab-jungsik.lcnine-2787.chatgpt.site/#lab)
-
-> 2026.10.31 `feature/oidc` 기준으로 정리했습니다. 현재 code 만료는 5분(300초)이며, PKCE S256의 정확한 계산은 `BASE64URL(SHA256(code_verifier))`입니다. 사이트에서 현재 구현과 예정 흐름을 구분합니다. 아래 1~11번은 기존 학습 기록입니다.
-
-1. 사용자가 RP 페이지에서 로그인 버튼 클릭 <br/>
-   → 브라우저가 RP 서버로 GET shop.com/login
-
-2. RP 서버 안에서: <br/>
-      state= 랜덤 생성('a1b2') <br/>
-      nonce= 랜덤 생성('n9Qz') <br/>
-      code_verifier= 랜덤 생성('v3Rm') → code_challenge = sha256('v3Rm') <br/>
-      쿠키에 state·nonce·code_verifier 저장 (나중에 비교하려고 기억해둠) <br/>
-      URL 조립: client_id는 .env에서 꺼냄
-
-3. RP 서버 -> 브라우저: <br/>
-      302 Location: idp.com/authorize?client_id=shop&redirect_uri=shop.com/ <br/>
-                    callback&state=a1b2&response_type=code&scope=openid <br/>
-                    &nonce=n9Qz&code_challenge=sha256(v3Rm)&code_challenge_method=S256
-
-4. 브라우저 -> idp: <br/>
-      302를 받았으니 그 주소로 자동 이동
-
-5. IdP 안에서: <br/>
-      사용자가 아이디·비밀번호 입력 → IdP가 확인 <br/>
-      (처음 쓰는 RP면 "shop이 이메일을 보려고 합니다. 허용?" 동의 화면) <br/>
-      code 랜덤 생성('x7Kp') → IdP DB에 원문 말고 code_hash로 저장 <br/>
-      (누구 것, 어느 RP 것, redirect_uri, nonce, code_challenge, 1분 뒤 만료) = oidc_authorization_code 테이블
-
-6. IdP -> 브라우저: <br/>
-      302 Location: shop.com/callback?code=x7Kp&state=a1b2
-
-7. 브라우저 -> RP 서버: <br/>
-      GET shop.com/callback?code=x7Kp&state=a1b2   (Cookie: state=a1b2) <br/>
-      RP: URL의 state와 쿠키의 state 비교 → 다르면 거부
-
-8. RP 서버 -> IdP:   ← 여기부터 브라우저 안 거침 (서버끼리 직접) <br/>
-      POST idp.com/token <br/>
-      code=x7Kp + client_id + client_secret + code_verifier(v3Rm) + redirect_uri
-
-9. IdP -> RP 서버: <br/>
-      IdP: code_hash로 찾기, 만료 안 됐나, 이미 썼나, shop에게 준 code가 맞나, secret 맞나 <br/>
-           redirect_uri 같나, sha256(v3Rm) = code_challenge 인가 → code 사용 처리 <br/>
-           id_token 안에 sub·nonce(n9Qz) 넣고 서명 <br/>
-      응답 { id_token, access_token }
-
-10. RP 서버 안에서: <br/>
-      id_token 검증 (/jwks 공개키로 서명 확인, iss·aud·exp 확인) <br/>
-      id_token 안 nonce와 쿠키의 nonce 비교 → 다르면 거부 <br/>
-      sub로 RP DB에서 사용자 찾기 (없으면 새로 만들기) <br/>
-      RP 자체 세션 생성
-
-11. RP 서버 -> 브라우저: <br/>
-      Set-Cookie: 세션  +  302 → shop.com/ (메인 화면) <br/>
-      → 로그인 끝!
+- [nonce 이동 경로](https://oidc-flow-lab-jungsik.lcnine-2787.chatgpt.site/#flow/5/nonce)
+- [PKCE: challenge와 verifier](https://oidc-flow-lab-jungsik.lcnine-2787.chatgpt.site/#flow/8/pkce)
+- [개념 정리](https://oidc-flow-lab-jungsik.lcnine-2787.chatgpt.site/#concepts)
+- [검증 실험](https://oidc-flow-lab-jungsik.lcnine-2787.chatgpt.site/#lab)
 
 ## QnA
 
